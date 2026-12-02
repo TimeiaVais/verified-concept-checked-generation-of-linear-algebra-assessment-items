@@ -197,6 +197,8 @@ class IrrationalEigenvalues(EIGENVALUES):
 
 
 class EigenvaluesDropsMinus(EIGENVALUES):
+    sample_parameters = fixed_parameters(A=[[-2, 4], [3, -3]])
+
     def render_question(self, parameters: Parameters, language: contracts.Language) -> str:
         return super().render_question(parameters, language).replace("-", "")
 

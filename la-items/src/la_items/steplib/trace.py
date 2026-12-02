@@ -13,7 +13,7 @@ import typing
 
 from la_items.graph import loader
 
-__all__ = ["CONCEPTS", "perturbing_call", "recording", "step"]
+__all__ = ["CONCEPTS", "perturbing_call", "recording", "replacing_step", "step"]
 
 P = typing.ParamSpec("P")
 R = typing.TypeVar("R")
@@ -26,6 +26,10 @@ _active: contextvars.ContextVar[list[str] | None] = contextvars.ContextVar(
 _perturbation: contextvars.ContextVar[
     tuple[int, collections.abc.Callable[[typing.Any], typing.Any]] | None
 ] = contextvars.ContextVar("perturbation", default=None)
+# A concept and the faulty implementation that replaces its steps; see replacing_step.
+_replacement: contextvars.ContextVar[
+    tuple[str, collections.abc.Callable[..., typing.Any]] | None
+] = contextvars.ContextVar("replacement", default=None)
 
 
 @contextlib.contextmanager
@@ -77,6 +81,36 @@ def perturbing_call(
         _perturbation.reset(token)
 
 
+@contextlib.contextmanager
+def replacing_step(
+    concept_id: str, faulty: collections.abc.Callable[..., typing.Any]
+) -> collections.abc.Iterator[None]:
+    """Run `faulty` instead of every step bound to `concept_id` inside the block.
+
+    An error rule uses it: the solution keeps all its steps but one, which makes a typical
+    mistake. The call is still recorded under its concept.
+
+    Parameters
+    ----------
+    concept_id : str
+        The concept whose steps are replaced.
+    faulty : Callable
+        It receives the step's arguments and returns the mistaken output.
+
+    Yields
+    ------
+    None
+        Nothing; steps called in the block see the replacement.
+    """
+    token = _replacement.set((concept_id, faulty))
+
+    try:
+        yield
+
+    finally:
+        _replacement.reset(token)
+
+
 def step(
     concept_id: str,
 ) -> collections.abc.Callable[[collections.abc.Callable[P, R]], collections.abc.Callable[P, R]]:
@@ -108,7 +142,14 @@ def step(
                 raise RuntimeError(f"step {fn.__name__} called outside recording()")
             call_index = len(trace)
             trace.append(concept_id)
-            step_output = fn(*args, **kwargs)
+            replacement = _replacement.get()
+
+            if replacement is not None and replacement[0] == concept_id:
+                step_output = replacement[1](*args, **kwargs)
+
+            else:
+                step_output = fn(*args, **kwargs)
+
             perturbation = _perturbation.get()
 
             if perturbation is not None and perturbation[0] == call_index:

@@ -18,7 +18,8 @@ reference solver executed, not from a tag. The users are the course teachers and
   cycles. Depends on `pyyaml` only.
 - `la_items.steplib`: the step library. `trace.step(concept_id)` binds a step to one graph concept;
   `trace.recording()` collects the concepts of the steps called inside it, and
-  `trace.perturbing_call()` spoils one call's output for the necessity test. Procedures:
+  `trace.perturbing_call()` spoils one call's output for the necessity test, and
+  `trace.replacing_step()` runs a faulty implementation for an error rule. Procedures:
   - `determinants`: `det_2x2`, `minor`, `cofactor_sign`, `cofactor_expansion` (3×3, first row),
     `det_3x3_rule_of_triangles`;
   - `linear_systems`: Gaussian elimination of a 2×2 system (`augmented_matrix`,
@@ -55,6 +56,15 @@ reference solver executed, not from a tag. The users are the course teachers and
   checks them; `solutions` solves each one with library steps; `agreement` compares the answer
   with the book and the derived vector with the label, exactly and by main concept. Depends on
   `la_items.steplib`, `la_items.verification` and `la_items.contracts`.
+- `la_items.distractors`: error-rule distractors. `error_rules.ERROR_RULES` holds three rules
+  (`no_sign`, `det2_plus`, `lambda_added`), each tied to one graph concept; `make_distractors()`
+  reruns a solution with that concept's steps replaced, `find_distractor_problem()` checks that
+  every rule gives its own wrong answer, and `diagnose_answer()` maps a wrong numeric answer back
+  to the rules, and so to the concepts, that explain it. Depends on `la_items.steplib`.
+- `la_items.evaluation`: the brief's metrics that need no LLM (`metrics.measure_family()`,
+  `measure_reference_set()`, `measure_generated()`, `write_metrics()`).
+  `experiments/run_metrics.py` calls it and writes `results/<run>/metrics.json` and `metrics.md`
+  with the run configuration (ADR-0005). Depends on the modules above.
 - `la_items.contracts`: the data structures that item families, verification and generation share
   (`ConceptVector`, `ErrorRule`, `Variant`, `Distractor`, `ConceptCheck`, `CheckFailure`,
   `VerificationReport`, `TextReading`, `LlmResponse`, `LlmCall`) and the `ItemFamily`,
@@ -102,4 +112,6 @@ attempt; the call log keeps the full prompts and replies.
 applies the necessity test, and returns, per exercise, whether the answer matches the book and how
 the derived vector compares with the label.
 
-Not built yet: a real provider client, the LLM tagging baseline, experiments and error rules.
+Not built yet: a real provider client and the LLM tagging baseline; the metrics that need them
+(concept agreement of LLM tags, attempts to acceptance of real generations, AI solve rate) wait
+for LLM access.

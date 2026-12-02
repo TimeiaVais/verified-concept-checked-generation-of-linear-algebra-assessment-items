@@ -52,6 +52,9 @@ words it replaces under "Retired words". The terms follow Appendix A of the thes
 - **book erratum**: a printed answer that does not fit the printed exercise; kept and explained.
   `Exercise.book_erratum`.
 - **distractor** (дистрактор): a wrong option in a multiple-choice question. `Distractor`.
+- **distractor validity** (коректність дистракторів): every applicable error rule gives a wrong
+  answer of its own, different from the correct one and from the other rules.
+  `error_rules.find_distractor_problem`.
 - **error rule** (правило помилки): a solver with one step replaced by a typical mistake.
   `ErrorRule`.
 

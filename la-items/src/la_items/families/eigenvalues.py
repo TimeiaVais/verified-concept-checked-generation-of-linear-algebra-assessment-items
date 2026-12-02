@@ -33,10 +33,12 @@ class Eigenvalues2x2CharacteristicPolynomial:
     def find_parameter_problem(
         self, parameters: collections.abc.Mapping[str, sympy.Basic]
     ) -> contracts.ParameterProblem | None:
-        """Require two distinct integer eigenvalues.
+        """Require two distinct integer eigenvalues and a matrix that is not triangular.
 
         The discriminant of λ² − (tr A)λ + det A must be a positive perfect square. Complex,
-        repeated or irrational eigenvalues would make it another kind of exercise.
+        repeated or irrational eigenvalues would make it another kind of exercise. A triangular
+        matrix (a₁₂·a₂₁ = 0) shows its eigenvalues on the diagonal, so the item would not need the
+        characteristic polynomial.
         """
         matrix = parameters["A"]
         discriminant = matrix.trace() ** 2 - 4 * matrix.det()
@@ -51,6 +53,11 @@ class Eigenvalues2x2CharacteristicPolynomial:
         elif not is_perfect_square:
             problem = contracts.ParameterProblem(
                 "degenerate_parameters", f"eigenvalues are irrational: discriminant {discriminant}"
+            )
+
+        elif matrix[0, 1] * matrix[1, 0] == 0:
+            problem = contracts.ParameterProblem(
+                "degenerate_parameters", "the matrix is triangular: eigenvalues are on the diagonal"
             )
 
         else:

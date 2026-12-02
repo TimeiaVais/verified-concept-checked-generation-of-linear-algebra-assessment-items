@@ -1,0 +1,95 @@
+{
+  "config": {
+    "name": "2026-12-02-baseline",
+    "seeds": "0..199"
+  },
+  "families": [
+    {
+      "family_name": "determinant_3x3_cofactor_row_1",
+      "variants": 200,
+      "accepted": 200,
+      "failures": {},
+      "text_agreement": 1.0,
+      "concept_check_pass": 1.0,
+      "distractor_variants": 200,
+      "valid_distractor_variants": 148,
+      "distractor_problems": {
+        "rule det2_plus gives the correct answer": 7,
+        "rule no_sign gives the correct answer": 44,
+        "rules no_sign and det2_plus give the same answer": 1
+      },
+      "variant_validity": 1.0
+    },
+    {
+      "family_name": "solve_2x2_linear_system_gaussian",
+      "variants": 200,
+      "accepted": 200,
+      "failures": {},
+      "text_agreement": 1.0,
+      "concept_check_pass": 1.0,
+      "distractor_variants": 0,
+      "valid_distractor_variants": 0,
+      "distractor_problems": {},
+      "variant_validity": 1.0
+    },
+    {
+      "family_name": "solve_2x2_linear_system_cramer",
+      "variants": 200,
+      "accepted": 200,
+      "failures": {},
+      "text_agreement": 1.0,
+      "concept_check_pass": 1.0,
+      "distractor_variants": 200,
+      "valid_distractor_variants": 192,
+      "distractor_problems": {
+        "rule det2_plus gives no answer": 3,
+        "rule det2_plus gives the correct answer": 5
+      },
+      "variant_validity": 1.0
+    },
+    {
+      "family_name": "eigenvalues_2x2_characteristic_polynomial",
+      "variants": 200,
+      "accepted": 200,
+      "failures": {},
+      "text_agreement": 1.0,
+      "concept_check_pass": 1.0,
+      "distractor_variants": 200,
+      "valid_distractor_variants": 65,
+      "distractor_problems": {
+        "rule det2_plus gives no answer": 130,
+        "rule lambda_added gives the correct answer": 5
+      },
+      "variant_validity": 1.0
+    }
+  ],
+  "reference_set": {
+    "exercises": 29,
+    "book_matches": 27,
+    "errata": [
+      "storozhenko-1.91b",
+      "storozhenko-2.19"
+    ],
+    "exact_matches": 27,
+    "main_concept_matches": 29,
+    "mean_jaccard": 0.9901477832512315,
+    "disagreements": {
+      "storozhenko-2.45": {
+        "missing": [
+          "cofactor_sign"
+        ],
+        "extra": []
+      },
+      "storozhenko-2.47": {
+        "missing": [
+          "cofactor_sign"
+        ],
+        "extra": []
+      }
+    }
+  },
+  "generated": {
+    "families": 0,
+    "attempts_to_acceptance": {}
+  }
+}
