@@ -1,11 +1,40 @@
 import json
 import pathlib
+import types
 
 import pytest
 
 from la_items.generation import llm, prompts, targets
 
 SRC = pathlib.Path(prompts.__file__).parents[1]
+
+
+class FakeMessages:
+    def __init__(self) -> None:
+        self.request: dict[str, object] = {}
+
+    def create(self, **request: object) -> types.SimpleNamespace:
+        self.request = request
+        blocks = [
+            types.SimpleNamespace(type="thinking", thinking=""),
+            types.SimpleNamespace(type="text", text="```python\n"),
+            types.SimpleNamespace(type="text", text="x = 1\n```"),
+        ]
+        return types.SimpleNamespace(content=blocks, model="claude-sonnet-5")
+
+
+def test_anthropic_client_joins_text_and_records_the_model_that_answered() -> None:
+    messages = FakeMessages()
+    fake = types.SimpleNamespace(beta=types.SimpleNamespace(messages=messages))
+    client = llm.AnthropicClient("claude-sonnet-5-5", client=fake)  # type: ignore[arg-type]
+
+    response = client.complete("the prompt", {"output_config": {"effort": "medium"}})
+
+    assert response.text == "```python\nx = 1\n```"
+    assert (response.model, response.model_version) == ("claude-sonnet-5-5", "claude-sonnet-5")
+    assert messages.request["messages"] == [{"role": "user", "content": "the prompt"}]
+    assert messages.request["output_config"] == {"effort": "medium"}
+    assert messages.request["fallbacks"] == "default"
 
 
 def test_replay_client_returns_files_in_order(tmp_path: pathlib.Path) -> None:

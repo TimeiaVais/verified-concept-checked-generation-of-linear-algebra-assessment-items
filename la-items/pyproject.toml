@@ -7,7 +7,7 @@ name = "la-items"
 version = "0.1.0"
 description = "Verified, concept-checked generation of linear algebra assessment items"
 requires-python = ">=3.11"
-dependencies = ["pyyaml>=6", "sympy>=1.12"]
+dependencies = ["pyyaml>=6", "sympy>=1.12", "anthropic (>=2.17.0,<3.0.0)"]
 
 # Command line entry points call into the package; scripts hold no logic of their own.
 # [project.scripts]

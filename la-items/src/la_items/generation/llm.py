@@ -1,7 +1,7 @@
 """LLM clients that do not depend on one provider, and the call log every call goes through.
 
-A provider joins later as one small class with `complete(prompt, parameters)`. Until then
-`FileReplayClient` returns replies saved in files, for example pasted from any chat.
+A provider is one small class with `complete(prompt, parameters)`: `AnthropicClient` calls Claude,
+and `FileReplayClient` returns replies saved in files, for example pasted from any chat.
 """
 
 import collections.abc
@@ -9,11 +9,75 @@ import dataclasses
 import datetime
 import json
 import pathlib
+import typing
+
+import anthropic
 
 from la_items import contracts
 from la_items.generation import prompts
 
-__all__ = ["FileReplayClient", "LoggedLlmClient"]
+__all__ = ["AnthropicClient", "FileReplayClient", "LoggedLlmClient"]
+
+DEFAULT_MODEL: typing.Final = "claude-sonnet-5-5"
+_FALLBACK_BETA: typing.Final = "server-side-fallback-2026-07-01"
+
+
+class AnthropicClient:
+    """Call a Claude model through the Anthropic API.
+
+    The key is read from the `ANTHROPIC_API_KEY` environment variable and never logged. If the
+    model declines, the API runs the same request on a fallback model, and the model that
+    actually answered is recorded as `model_version`.
+
+    Parameters
+    ----------
+    model : str
+        The requested model.
+    max_tokens : int
+        The longest reply, thinking included.
+    client : anthropic.Anthropic | None
+        The SDK client; a new one by default.
+    """
+
+    def __init__(
+        self,
+        model: str = DEFAULT_MODEL,
+        max_tokens: int = 16000,
+        client: anthropic.Anthropic | None = None,
+    ) -> None:
+        self._model = model
+        self._max_tokens = max_tokens
+        self._client = anthropic.Anthropic() if client is None else client
+
+    def complete(
+        self, prompt: str, parameters: collections.abc.Mapping[str, object]
+    ) -> contracts.LlmResponse:
+        """Send the prompt as one user message; `parameters` go to the API as they are.
+
+        Parameters
+        ----------
+        prompt : str
+            The prompt.
+        parameters : Mapping[str, object]
+            Request fields, for example `{"output_config": {"effort": "medium"}}`.
+
+        Returns
+        -------
+        contracts.LlmResponse
+            The text blocks of the reply joined; empty when the model refused.
+        """
+        message = self._client.beta.messages.create(  # type: ignore[call-overload]
+            model=self._model,
+            max_tokens=self._max_tokens,
+            betas=[_FALLBACK_BETA],
+            fallbacks="default",
+            messages=[{"role": "user", "content": prompt}],
+            **parameters,
+        )
+        text = "".join(block.text for block in message.content if block.type == "text")
+        response = contracts.LlmResponse(text, self._model, message.model)
+
+        return response
 
 
 class FileReplayClient:
