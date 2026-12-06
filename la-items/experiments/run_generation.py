@@ -7,12 +7,19 @@ Usage (from la-items/, with ANTHROPIC_API_KEY set):
 
 Every call goes to results/<name>/llm_calls.jsonl, each target's attempts to
 results/<name>/generation.md, and accepted families to generated/<family name>/.
+
+With --repeats N > 1 (the main experiment) each target is generated N times, accepted families
+go to results/<name>/generated/run-<k>/, and generation.md starts with a summary per target:
+acceptance, attempts, and the metrics of the accepted families on the same seeds.
 """
 
 import argparse
+import collections
 import pathlib
+import statistics
 
 from la_items import contracts
+from la_items.evaluation import metrics
 from la_items.generation import llm, loop, targets
 
 PROJECT_DIR = pathlib.Path(__file__).resolve().parents[1]
@@ -41,6 +48,47 @@ def _format_result(name: str, result: loop.GenerationResult) -> list[str]:
     return lines
 
 
+def _format_summary(
+    runs: dict[str, list[tuple[loop.GenerationResult, metrics.FamilyMetrics | None]]],
+) -> list[str]:
+    lines = [
+        "## Підсумок",
+        "",
+        "| Ціль | Прийнято | Спроб до прийняття (сер.) | Коректність варіантів (сер.) "
+        "| Валідність дистракторів (сер.) |",
+        "|---|---|---|---|---|",
+    ]
+    rejections: collections.Counter[str] = collections.Counter()
+
+    for name, target_runs in runs.items():
+        accepted = [(result, m) for result, m in target_runs if m is not None]
+        attempts = [len(result.attempts) for result, _ in accepted]
+        validity = [m.variant_validity for _, m in accepted if m is not None]
+        distractors = [
+            m.valid_distractor_variants / m.distractor_variants
+            for _, m in accepted
+            if m is not None and m.distractor_variants
+        ]
+        lines.append(
+            f"| {name} | {len(accepted)}/{len(target_runs)} | "
+            f"{statistics.mean(attempts) if attempts else 0:.2f} | "
+            f"{statistics.mean(validity) if validity else 0:.3f} | "
+            + (f"{statistics.mean(distractors):.3f} |" if distractors else "— |")
+        )
+        rejections.update(
+            f"{attempt.failure.stage}: {attempt.failure.reason}"
+            for result, _ in target_runs
+            for attempt in result.attempts
+            if attempt.failure is not None
+        )
+
+    lines += ["", "Відхилені спроби за етапом і причиною:", ""]
+    lines += [f"- {reason}: {count}" for reason, count in rejections.most_common()] or ["- немає"]
+    lines.append("")
+
+    return lines
+
+
 def main() -> None:
     """Parse the arguments, run the repair loop for each target, and write the results."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -52,6 +100,7 @@ def main() -> None:
     parser.add_argument("--effort", default="medium", choices=["low", "medium", "high"])
     parser.add_argument("--max-attempts", type=int, default=3)
     parser.add_argument("--seeds", type=int, default=200, help="seeds 0..N-1 per reply")
+    parser.add_argument("--repeats", type=int, default=1, help="generations per target")
     arguments = parser.parse_args()
     run_dir = PROJECT_DIR / "results" / arguments.name
     client = llm.LoggedLlmClient(llm.AnthropicClient(arguments.model), run_dir / "llm_calls.jsonl")
@@ -59,34 +108,59 @@ def main() -> None:
         f"# Генерування {arguments.name}",
         "",
         f"Модель: {arguments.model}; effort: {arguments.effort}; "
-        f"спроб: до {arguments.max_attempts}; seeds: 0..{arguments.seeds - 1}",
+        f"спроб: до {arguments.max_attempts}; seeds: 0..{arguments.seeds - 1}; "
+        f"повторів: {arguments.repeats}",
         "",
     ]
+    details: list[str] = []
+    runs: dict[str, list[tuple[loop.GenerationResult, metrics.FamilyMetrics | None]]] = {
+        name: [] for name in arguments.target or sorted(TARGETS)
+    }
 
-    for name in arguments.target or sorted(TARGETS):
-        print(f"{name}: генерування...", flush=True)
-        result = loop.generate_family(
-            contracts.ConceptVector(TARGETS[name].concepts),
-            client,
-            max_attempts=arguments.max_attempts,
-            seeds=range(arguments.seeds),
-            llm_parameters={"output_config": {"effort": arguments.effort}},
+    for repeat in range(1, arguments.repeats + 1):
+        generated_dir = (
+            PROJECT_DIR / "generated"
+            if arguments.repeats == 1
+            else run_dir / "generated" / f"run-{repeat}"
         )
 
-        for attempt in result.attempts:
-            outcome = (
-                "прийнято"
-                if attempt.failure is None
-                else f"{attempt.failure.stage}: {attempt.failure.reason}"
+        for name in runs:
+            print(f"{name}, повтор {repeat}: генерування...", flush=True)
+            result = loop.generate_family(
+                contracts.ConceptVector(TARGETS[name].concepts),
+                client,
+                max_attempts=arguments.max_attempts,
+                seeds=range(arguments.seeds),
+                llm_parameters={"output_config": {"effort": arguments.effort}},
             )
-            print(f"  спроба {attempt.number}: {outcome}", flush=True)
+            family_metrics = None
 
-        if result.accepted is not None:
-            print(f"  збережено в {loop.save_generated_family(result, PROJECT_DIR / 'generated')}")
-        lines += _format_result(name, result)
+            for attempt in result.attempts:
+                outcome = (
+                    "прийнято"
+                    if attempt.failure is None
+                    else f"{attempt.failure.stage}: {attempt.failure.reason}"
+                )
+                print(f"  спроба {attempt.number}: {outcome}", flush=True)
 
-    run_dir.mkdir(parents=True, exist_ok=True)
-    (run_dir / "generation.md").write_text("\n".join(lines), encoding="utf-8")
+            if result.accepted is not None:
+                family_dir = loop.save_generated_family(result, generated_dir)
+                family_metrics = metrics.measure_family(
+                    metrics.load_generated_family(family_dir / "family.py"),
+                    TARGETS[name].make_reader(),
+                    range(arguments.seeds),
+                )
+                print(f"  збережено в {family_dir}", flush=True)
+
+            runs[name].append((result, family_metrics))
+            details += _format_result(f"{name}, повтор {repeat}", result)
+            # Rewritten after every target, so an interrupted run keeps what it has.
+            run_dir.mkdir(parents=True, exist_ok=True)
+            summary = _format_summary(runs) if arguments.repeats > 1 else []
+            (run_dir / "generation.md").write_text(
+                "\n".join(lines + summary + details), encoding="utf-8"
+            )
+
     print(f"Результати: {run_dir}")
 
 

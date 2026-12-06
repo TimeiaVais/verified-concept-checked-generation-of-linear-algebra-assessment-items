@@ -21,6 +21,18 @@ __all__ = [
 
 PROMPT_NAME: typing.Final = "generate_family"
 _FIRST_ATTEMPT: typing.Final = "None, this is the first attempt."
+_HINTS: typing.Final = {
+    "concept_mismatch": (
+        "A concept listed as 'called but not needed' was called, but for the parameters shown "
+        "changing its result does not change the answer. Do not pass its result somewhere else "
+        "to force a dependency: reject such parameters in find_parameter_problem with "
+        '"degenerate_parameters".'
+    ),
+    "reference_mismatch": (
+        "compute_reference_answer must return the same type and shape as solve, for example a "
+        "sympy.ImmutableMatrix column, never a tuple or list."
+    ),
+}
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -65,10 +77,12 @@ def extract_code(reply: str) -> str | None:
 def format_feedback(failure: contracts.CheckFailure, failing_seed: int | None) -> str:
     """Describe a failure for the next prompt: stage, reason code, seed and details."""
     seed_line = "" if failing_seed is None else f"\n- seed: {failing_seed}"
+    hint = _HINTS.get(failure.reason)
+    hint_line = "" if hint is None else f"\n- hint: {hint}"
     feedback = (
         "The previous module was rejected. Fix this and return the whole module again.\n"
         f"- stage: {failure.stage}\n- reason: {failure.reason}{seed_line}\n"
-        f"- detail: {failure.detail}"
+        f"- detail: {failure.detail}{hint_line}"
     )
 
     return feedback

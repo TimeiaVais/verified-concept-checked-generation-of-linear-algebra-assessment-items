@@ -13,6 +13,8 @@ import typing
 from la_items.generation import static_check, targets
 from la_items.verification import pipeline
 
+_GENERATED: typing.Final = "<generated family>"
+
 __all__ = ["check_family_source", "main"]
 
 
@@ -58,7 +60,7 @@ def check_family_source(
     """
     family_class = static_check.find_family_class(ast.parse(source))
     namespace: dict[str, typing.Any] = {"__name__": "generated_family"}
-    exec(compile(source, "<generated family>", "exec"), namespace)  # noqa: S102
+    exec(compile(source, _GENERATED, "exec"), namespace)  # noqa: S102
     family = namespace[family_class.name]()  # type: ignore[union-attr]
     declared = family.target_concepts.concepts
     supported_target = targets.find_supported_target(declared)
@@ -96,10 +98,43 @@ def check_family_source(
             None if first is None else first.seed,
             None if first is None or first.failure is None else first.failure.stage,
             None if first is None or first.failure is None else first.failure.reason,
-            None if first is None or first.failure is None else first.failure.detail,
+            None if first is None or first.failure is None else _with_parameters(first),
         )
 
     return summary
+
+
+def _with_parameters(report: typing.Any) -> str:
+    # The model cannot see which variant failed unless the feedback shows its parameters.
+    shown = (
+        ""
+        if report.variant is None
+        else "; parameters: "
+        + ", ".join(
+            f"{name} = {value.tolist()}" for name, value in report.variant.parameters.items()
+        )
+    )
+    detail: str = report.failure.detail + shown
+
+    return detail
+
+
+def _crash_detail(source: str) -> str:
+    error = traceback.format_exc().strip().splitlines()[-1]
+    frames = [
+        frame
+        for frame in traceback.extract_tb(sys.exc_info()[2])
+        if frame.filename == _GENERATED and frame.lineno
+    ]
+    line = (
+        ""
+        if not frames
+        else f" (module line {frames[-1].lineno}: "
+        f"{source.splitlines()[frames[-1].lineno - 1].strip()})"  # type: ignore[operator]
+    )
+    detail = error + line
+
+    return detail
 
 
 def main() -> None:
@@ -113,9 +148,14 @@ def main() -> None:
 
     # Any error raised by generated code is the result being reported, not a crash of the check.
     except Exception:
-        last_line = traceback.format_exc().strip().splitlines()[-1]
         summary = _summarise(
-            None, 0, len(request["seeds"]), None, "execution", "crashed", last_line
+            None,
+            0,
+            len(request["seeds"]),
+            None,
+            "execution",
+            "crashed",
+            _crash_detail(request["source"]),
         )
 
     sys.stdout.write(json.dumps(summary, ensure_ascii=False))

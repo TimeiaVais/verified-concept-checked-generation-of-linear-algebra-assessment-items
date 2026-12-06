@@ -34,7 +34,8 @@ Write exactly one class with these class attributes and methods:
 - `solve(self, parameters) -> sympy.Basic`: call step library functions only. No arithmetic
   operators, no SymPy functions or methods, no other calls.
 - `compute_reference_answer(self, parameters) -> sympy.Basic`: compute the same answer
-  independently with SymPy. Never call the step library here.
+  independently with SymPy, with the same type and shape as `solve` returns (a vector answer is
+  a `sympy.ImmutableMatrix` column, never a tuple or list). Never call the step library here.
 
 ## Rules
 

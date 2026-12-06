@@ -112,6 +112,27 @@ def test_runtime_error_in_generated_code_is_a_crash(tmp_path: pathlib.Path) -> N
     failure = result.attempts[0].failure
     assert failure is not None and (failure.stage, failure.reason) == ("execution", "crashed")
     assert "KeyError" in failure.detail
+    assert "module line" in failure.detail and 'parameters["X"]' in failure.detail
+
+
+GENERATED_CRAMER = (
+    pathlib.Path(__file__).parents[2] / "generated" / "cramer_2x2_singularity" / "family.py"
+)
+
+
+@pytest.mark.slow
+def test_concept_feedback_shows_the_failing_parameters_and_a_hint(tmp_path: pathlib.Path) -> None:
+    # This generated family misses b = 0, where the singularity check cannot change the answer.
+    client = logged_client(tmp_path, [reply_with(GENERATED_CRAMER.read_text(encoding="utf-8"))])
+    cramer = linear_systems.Solve2x2LinearSystemCramer.target_concepts
+
+    result = loop.generate_family(cramer, client, max_attempts=1, seeds=[80])
+
+    failure = result.attempts[0].failure
+    assert failure is not None and failure.reason == "concept_mismatch"
+    assert "b = [[0], [0]]" in failure.detail
+    feedback = loop.format_feedback(failure, 80)
+    assert "- seed: 80" in feedback and "find_parameter_problem" in feedback
 
 
 def test_unsupported_target_is_refused_before_any_call(tmp_path: pathlib.Path) -> None:
