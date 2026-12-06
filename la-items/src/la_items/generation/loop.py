@@ -102,7 +102,7 @@ def generate_family(
     client: llm.LoggedLlmClient,
     *,
     max_attempts: int = 3,
-    seeds: collections.abc.Iterable[int] = range(50),
+    seeds: collections.abc.Iterable[int] = range(200),
     timeout_seconds: float = 120,
     llm_parameters: collections.abc.Mapping[str, object] | None = None,
 ) -> GenerationResult:

@@ -33,7 +33,7 @@ def main() -> None:
         {"name": arguments.name, "seeds": f"0..{arguments.seeds - 1}"},
         families,
         metrics.measure_reference_set(exercises.load_exercises()),
-        metrics.measure_generated(PROJECT_DIR / "generated"),
+        metrics.measure_generated(PROJECT_DIR / "generated", seeds),
     )
 
 

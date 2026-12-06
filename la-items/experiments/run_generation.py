@@ -51,7 +51,7 @@ def main() -> None:
     parser.add_argument("--model", default=llm.DEFAULT_MODEL)
     parser.add_argument("--effort", default="medium", choices=["low", "medium", "high"])
     parser.add_argument("--max-attempts", type=int, default=3)
-    parser.add_argument("--seeds", type=int, default=50, help="seeds 0..N-1 per reply")
+    parser.add_argument("--seeds", type=int, default=200, help="seeds 0..N-1 per reply")
     arguments = parser.parse_args()
     run_dir = PROJECT_DIR / "results" / arguments.name
     client = llm.LoggedLlmClient(llm.AnthropicClient(arguments.model), run_dir / "llm_calls.jsonl")

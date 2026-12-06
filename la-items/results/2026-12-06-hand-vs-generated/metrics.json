@@ -1,0 +1,174 @@
+{
+  "config": {
+    "name": "2026-12-06-hand-vs-generated",
+    "seeds": "0..199"
+  },
+  "families": [
+    {
+      "family_name": "determinant_3x3_cofactor_row_1",
+      "variants": 200,
+      "accepted": 200,
+      "failures": {},
+      "text_agreement": 1.0,
+      "concept_check_pass": 1.0,
+      "distractor_variants": 200,
+      "valid_distractor_variants": 148,
+      "distractor_problems": {
+        "rule det2_plus gives the correct answer": 7,
+        "rule no_sign gives the correct answer": 44,
+        "rules no_sign and det2_plus give the same answer": 1
+      },
+      "variant_validity": 1.0
+    },
+    {
+      "family_name": "solve_2x2_linear_system_gaussian",
+      "variants": 200,
+      "accepted": 200,
+      "failures": {},
+      "text_agreement": 1.0,
+      "concept_check_pass": 1.0,
+      "distractor_variants": 0,
+      "valid_distractor_variants": 0,
+      "distractor_problems": {},
+      "variant_validity": 1.0
+    },
+    {
+      "family_name": "solve_2x2_linear_system_cramer",
+      "variants": 200,
+      "accepted": 200,
+      "failures": {},
+      "text_agreement": 1.0,
+      "concept_check_pass": 1.0,
+      "distractor_variants": 200,
+      "valid_distractor_variants": 192,
+      "distractor_problems": {
+        "rule det2_plus gives no answer": 3,
+        "rule det2_plus gives the correct answer": 5
+      },
+      "variant_validity": 1.0
+    },
+    {
+      "family_name": "eigenvalues_2x2_characteristic_polynomial",
+      "variants": 200,
+      "accepted": 200,
+      "failures": {},
+      "text_agreement": 1.0,
+      "concept_check_pass": 1.0,
+      "distractor_variants": 200,
+      "valid_distractor_variants": 65,
+      "distractor_problems": {
+        "rule det2_plus gives no answer": 130,
+        "rule lambda_added gives the correct answer": 5
+      },
+      "variant_validity": 1.0
+    }
+  ],
+  "reference_set": {
+    "exercises": 29,
+    "book_matches": 27,
+    "errata": [
+      "storozhenko-1.91b",
+      "storozhenko-2.19"
+    ],
+    "exact_matches": 27,
+    "main_concept_matches": 29,
+    "mean_jaccard": 0.9901477832512315,
+    "disagreements": {
+      "storozhenko-2.45": {
+        "missing": [
+          "cofactor_sign"
+        ],
+        "extra": []
+      },
+      "storozhenko-2.47": {
+        "missing": [
+          "cofactor_sign"
+        ],
+        "extra": []
+      }
+    }
+  },
+  "generated": {
+    "families": 5,
+    "attempts_to_acceptance": {
+      "cofactor_expansion_first_row_3x3": 1,
+      "cofactor_expansion_first_row_det3": 1,
+      "cramer_2x2_singularity": 3,
+      "eigenvalues_via_characteristic_polynomial_2x2": 2,
+      "gauss_2x2_swap_system": 1
+    },
+    "family_metrics": [
+      {
+        "family_name": "cofactor_expansion_first_row_3x3",
+        "variants": 200,
+        "accepted": 200,
+        "failures": {},
+        "text_agreement": 1.0,
+        "concept_check_pass": 1.0,
+        "distractor_variants": 200,
+        "valid_distractor_variants": 184,
+        "distractor_problems": {
+          "rule det2_plus gives the correct answer": 4,
+          "rule no_sign gives the correct answer": 9,
+          "rules no_sign and det2_plus give the same answer": 3
+        }
+      },
+      {
+        "family_name": "cofactor_expansion_first_row_det3",
+        "variants": 200,
+        "accepted": 200,
+        "failures": {},
+        "text_agreement": 1.0,
+        "concept_check_pass": 1.0,
+        "distractor_variants": 200,
+        "valid_distractor_variants": 196,
+        "distractor_problems": {
+          "rule det2_plus gives the correct answer": 2,
+          "rules no_sign and det2_plus give the same answer": 2
+        }
+      },
+      {
+        "family_name": "cramer_2x2_singularity",
+        "variants": 200,
+        "accepted": 197,
+        "failures": {
+          "concept_check: concept_mismatch": 3
+        },
+        "text_agreement": 1.0,
+        "concept_check_pass": 0.985,
+        "distractor_variants": 197,
+        "valid_distractor_variants": 189,
+        "distractor_problems": {
+          "rule det2_plus gives no answer": 3,
+          "rule det2_plus gives the correct answer": 5
+        }
+      },
+      {
+        "family_name": "eigenvalues_via_characteristic_polynomial_2x2",
+        "variants": 200,
+        "accepted": 200,
+        "failures": {},
+        "text_agreement": 1.0,
+        "concept_check_pass": 1.0,
+        "distractor_variants": 200,
+        "valid_distractor_variants": 28,
+        "distractor_problems": {
+          "rule det2_plus gives no answer": 51,
+          "rule det2_plus gives the correct answer": 120,
+          "rule lambda_added gives the correct answer": 1
+        }
+      },
+      {
+        "family_name": "gauss_2x2_swap_system",
+        "variants": 200,
+        "accepted": 200,
+        "failures": {},
+        "text_agreement": 1.0,
+        "concept_check_pass": 1.0,
+        "distractor_variants": 0,
+        "valid_distractor_variants": 0,
+        "distractor_problems": {}
+      }
+    ]
+  }
+}

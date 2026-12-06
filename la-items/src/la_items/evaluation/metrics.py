@@ -2,18 +2,22 @@
 
 Families: variant validity, text-program agreement, the concept check pass rate and distractor
 validity. Reference set: agreement of trace-derived vectors with the labels, exact and by main
-concept, and agreement of answers with the book. Generated families: attempts to acceptance.
+concept, and agreement of answers with the book. Generated families: attempts to acceptance, and
+the same family metrics as the hand-written ones.
 """
 
+import ast
 import collections
 import collections.abc
 import dataclasses
 import functools
 import json
 import pathlib
+import typing
 
 from la_items import contracts
 from la_items.distractors import error_rules
+from la_items.generation import static_check, targets
 from la_items.reference import agreement, exercises
 from la_items.verification import pipeline
 
@@ -21,6 +25,7 @@ __all__ = [
     "FamilyMetrics",
     "GeneratedMetrics",
     "ReferenceMetrics",
+    "load_generated_family",
     "measure_family",
     "measure_generated",
     "measure_reference_set",
@@ -69,6 +74,7 @@ class GeneratedMetrics:
 
     families: int
     attempts_to_acceptance: dict[str, int]
+    family_metrics: list[FamilyMetrics]
 
 
 def _share(part: int, whole: int) -> float:
@@ -187,39 +193,78 @@ def measure_reference_set(
     return reference_metrics
 
 
-def measure_generated(generated_dir: pathlib.Path) -> GeneratedMetrics:
-    """Read the attempts of every saved generated family.
+def load_generated_family(family_file: pathlib.Path) -> contracts.ItemFamily:
+    """Load the family class of a saved `family.py` and return an instance.
+
+    The code runs in this process: it was accepted, so it already passed the static check and the
+    sandbox run.
+
+    Parameters
+    ----------
+    family_file : pathlib.Path
+        The saved module.
+
+    Returns
+    -------
+    contracts.ItemFamily
+        The family.
+    """
+    source = family_file.read_text(encoding="utf-8")
+    family_class = static_check.find_family_class(ast.parse(source))
+    if family_class is None:
+        raise ValueError(f"no family class in {family_file}")
+    namespace: dict[str, typing.Any] = {"__name__": "generated_family"}
+    exec(compile(source, str(family_file), "exec"), namespace)  # noqa: S102
+    family: contracts.ItemFamily = namespace[family_class.name]()
+
+    return family
+
+
+def measure_generated(
+    generated_dir: pathlib.Path, seeds: collections.abc.Sequence[int]
+) -> GeneratedMetrics:
+    """Read the attempts of every saved generated family and measure it like a hand-written one.
 
     Parameters
     ----------
     generated_dir : pathlib.Path
         The `generated/` folder; it may be missing.
+    seeds : Sequence[int]
+        The seeds each family is verified on.
 
     Returns
     -------
     GeneratedMetrics
-        The number of families and the attempts each one took.
+        The number of families, the attempts each one took, and their family metrics.
     """
+    family_dirs = sorted(path.parent for path in generated_dir.glob("*/generation.json"))
     records = [
-        json.loads(path.read_text(encoding="utf-8"))
-        for path in sorted(generated_dir.glob("*/generation.json"))
+        json.loads((family_dir / "generation.json").read_text(encoding="utf-8"))
+        for family_dir in family_dirs
     ]
+    families = [load_generated_family(family_dir / "family.py") for family_dir in family_dirs]
     generated_metrics = GeneratedMetrics(
         families=len(records),
         attempts_to_acceptance={
             record["family_name"]: len(record["attempts"]) for record in records
         },
+        family_metrics=[
+            measure_family(
+                family,
+                targets.find_supported_target(  # type: ignore[union-attr]
+                    family.target_concepts.concepts
+                ).make_reader(),
+                seeds,
+            )
+            for family in families
+        ],
     )
 
     return generated_metrics
 
 
-def _format_markdown(
-    families: list[FamilyMetrics], reference: ReferenceMetrics, generated: GeneratedMetrics
-) -> str:
+def _format_family_table(families: list[FamilyMetrics]) -> list[str]:
     lines = [
-        "## Сімейства завдань",
-        "",
         "| Сімейство | Варіантів | Коректність варіантів | Узгодженість тексту й програми "
         "| Concept check | Валідність дистракторів |",
         "|---|---|---|---|---|---|",
@@ -241,6 +286,14 @@ def _format_markdown(
         f"- {m.family_name}: {m.failures or 'немає'}; {m.distractor_problems or 'немає'}"
         for m in families
     ]
+
+    return lines
+
+
+def _format_markdown(
+    families: list[FamilyMetrics], reference: ReferenceMetrics, generated: GeneratedMetrics
+) -> str:
+    lines = ["## Сімейства, написані вручну", "", *_format_family_table(families)]
     lines += [
         "",
         "## Еталонний набір",
@@ -257,7 +310,10 @@ def _format_markdown(
         "",
         f"- Збережено: {generated.families}; спроб до прийняття: "
         f"{generated.attempts_to_acceptance or 'немає'}",
+        "",
     ]
+    if generated.family_metrics:
+        lines += _format_family_table(generated.family_metrics)
     markdown = "\n".join(lines) + "\n"
 
     return markdown

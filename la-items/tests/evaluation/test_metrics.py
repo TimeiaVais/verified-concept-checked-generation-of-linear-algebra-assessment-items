@@ -1,5 +1,6 @@
 import json
 import pathlib
+import shutil
 
 from la_items.evaluation import metrics
 from la_items.families import determinants
@@ -42,15 +43,19 @@ def test_reference_metrics() -> None:
     assert 0.95 < reference.mean_jaccard < 1
 
 
-def test_generated_metrics_read_saved_records(tmp_path: pathlib.Path) -> None:
-    record = {"family_name": "f", "attempts": [{"number": 1}, {"number": 2}]}
-    (tmp_path / "f").mkdir()
-    (tmp_path / "f" / "generation.json").write_text(json.dumps(record), encoding="utf-8")
+GENERATED = pathlib.Path(__file__).parents[2] / "generated"
 
-    generated = metrics.measure_generated(tmp_path)
 
-    assert generated.families == 1 and generated.attempts_to_acceptance == {"f": 2}
-    assert metrics.measure_generated(tmp_path / "missing").families == 0
+def test_generated_families_are_measured_like_hand_written_ones(tmp_path: pathlib.Path) -> None:
+    shutil.copytree(GENERATED / "cramer_2x2_singularity", tmp_path / "cramer_2x2_singularity")
+
+    generated = metrics.measure_generated(tmp_path, range(10))
+
+    assert generated.families == 1
+    assert generated.attempts_to_acceptance == {"cramer_2x2_singularity": 3}
+    assert generated.family_metrics[0].variants == 10
+    assert generated.family_metrics[0].variant_validity == 1.0
+    assert metrics.measure_generated(tmp_path / "missing", range(10)).families == 0
 
 
 def test_metrics_are_written_with_the_run_config(tmp_path: pathlib.Path) -> None:
@@ -66,7 +71,7 @@ def test_metrics_are_written_with_the_run_config(tmp_path: pathlib.Path) -> None
         {"name": "test-run", "seeds": "0..2"},
         [family_metrics],
         reference,
-        metrics.measure_generated(tmp_path / "none"),
+        metrics.measure_generated(tmp_path / "none", range(3)),
     )
 
     record = json.loads((tmp_path / "metrics.json").read_text(encoding="utf-8"))
