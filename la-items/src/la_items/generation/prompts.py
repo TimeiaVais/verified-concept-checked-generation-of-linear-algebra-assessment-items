@@ -4,6 +4,7 @@ import dataclasses
 import hashlib
 import inspect
 import pathlib
+import re
 import string
 import types
 import typing
@@ -93,10 +94,15 @@ def _describe_step(module: types.ModuleType, function_name: str) -> str:
     function = getattr(module, function_name)
     signature = inspect.signature(function)
     parameters = ", ".join(signature.parameters)
-    summary = (inspect.getdoc(function) or "").splitlines()[0]
+    docstring = inspect.getdoc(function) or ""
+    summary = docstring.splitlines()[0]
+    # Without the return value the model passed det A, a number, where a matrix was expected.
+    returns = re.search(r"Returns\n-+\n(.+)\n\s+(.+)", docstring)
+    returns_text = "" if returns is None else f" Returns {returns[1]}: {returns[2]}"
     module_name = module.__name__.rsplit(".", 1)[-1]
     description = (
-        f"- `{module_name}.{function_name}({parameters})` records `{function.concept}`. {summary}"
+        f"- `{module_name}.{function_name}({parameters})` records `{function.concept}`. "
+        f"{summary}{returns_text}"
     )
 
     return description
@@ -135,9 +141,12 @@ def describe_text_templates(target: targets.SupportedTarget) -> str:
     """
     family = target.example_family()
     parameters = family.sample_parameters(0)
+    names = ", ".join(f"`{name}` {shape}" for name, shape in family.parameter_shapes.items())
     examples = (
         f'- uk: "{family.render_question(parameters, "uk")}"\n'
-        f'- en: "{family.render_question(parameters, "en")}"'
+        f'- en: "{family.render_question(parameters, "en")}"\n'
+        f"- The reader maps the numbers to parameters with exactly these names and shapes, so "
+        f"`sample_parameters` and `parameter_shapes` must use them: {names}."
     )
 
     return examples

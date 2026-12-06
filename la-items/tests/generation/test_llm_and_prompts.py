@@ -95,6 +95,14 @@ def test_step_library_description_lists_every_step() -> None:
 
     assert len(description.splitlines()) == 20
     assert "records `cramer_rule`" in description
+    assert "Returns sympy.Expr: det A, which is not zero." in description
+
+
+def test_text_templates_name_the_parameters() -> None:
+    cramer = targets.find_supported_target(frozenset({"cramer_rule", "det_2x2", "singularity"}))
+
+    assert cramer is not None
+    assert "`A` (2, 2), `b` (2, 1)" in prompts.describe_text_templates(cramer)
 
 
 def test_prompts_live_in_files_not_in_code() -> None:

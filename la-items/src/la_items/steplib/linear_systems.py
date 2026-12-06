@@ -214,7 +214,7 @@ def _solve_by_cramer(
 def cramer_rule_2x2(
     coefficients: sympy.ImmutableMatrix, constants: sympy.ImmutableMatrix
 ) -> sympy.ImmutableMatrix:
-    """Solve a 2×2 system as x_j = det A_j / det A, where A_j has column j replaced by b.
+    """Solve a 2×2 system as x_j = det A_j / det A; it calls check_nonsingular for det A itself.
 
     Parameters
     ----------
@@ -242,7 +242,7 @@ def cramer_rule_2x2(
 def cramer_rule_3x3(
     coefficients: sympy.ImmutableMatrix, constants: sympy.ImmutableMatrix
 ) -> sympy.ImmutableMatrix:
-    """Solve a 3×3 system as x_j = det A_j / det A; the determinants use cofactor expansion.
+    """Solve a 3×3 system as x_j = det A_j / det A; it calls check_nonsingular for det A itself.
 
     Parameters
     ----------
