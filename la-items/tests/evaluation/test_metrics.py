@@ -88,3 +88,10 @@ def test_wilson_interval_is_inside_zero_and_one_and_not_empty_at_the_edges() -> 
     assert 0.79 < low < 0.80 and high == 1.0
     assert metrics.wilson_interval(0, 5)[0] == 0.0
     assert metrics.wilson_interval(10, 20) == pytest.approx((0.299, 0.701), abs=0.001)
+
+
+def test_mcnemar_exact_p_matches_the_binomial_tail() -> None:
+    assert metrics.mcnemar_exact_p(0, 0) == 1.0
+    assert metrics.mcnemar_exact_p(14, 0) == pytest.approx(2 / 2**14)
+    assert metrics.mcnemar_exact_p(3, 3) == 1.0
+    assert metrics.mcnemar_exact_p(1, 5) == metrics.mcnemar_exact_p(5, 1) == pytest.approx(14 / 64)

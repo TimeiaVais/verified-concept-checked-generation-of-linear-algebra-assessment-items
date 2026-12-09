@@ -12,6 +12,7 @@ import collections.abc
 import dataclasses
 import functools
 import json
+import math
 import pathlib
 import typing
 
@@ -28,6 +29,7 @@ __all__ = [
     "load_generated_family",
     "measure_family",
     "measure_generated",
+    "mcnemar_exact_p",
     "measure_reference_set",
     "wilson_interval",
     "write_metrics",
@@ -102,6 +104,29 @@ def wilson_interval(successes: int, total: int, z: float = 1.96) -> tuple[float,
     interval = (max(0.0, centre - half), min(1.0, centre + half))
 
     return interval
+
+
+def mcnemar_exact_p(only_first: int, only_second: int) -> float:
+    """Return the two-sided exact McNemar p-value for two methods judged on the same items.
+
+    Only the discordant items count: under the null hypothesis each of them is equally likely to
+    favour either method, so the smaller count follows Binomial(n, 1/2).
+
+    Parameters
+    ----------
+    only_first, only_second : int
+        The items that only the first, or only the second, method gets right.
+
+    Returns
+    -------
+    float
+        The p-value; 1.0 when there are no discordant items.
+    """
+    total = only_first + only_second
+    tail = sum(math.comb(total, k) for k in range(min(only_first, only_second) + 1)) / 2**total
+    p_value = min(1.0, 2 * tail)
+
+    return p_value
 
 
 def _share(part: int, whole: int) -> float:
