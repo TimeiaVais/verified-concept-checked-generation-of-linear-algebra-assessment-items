@@ -29,6 +29,7 @@ __all__ = [
     "measure_family",
     "measure_generated",
     "measure_reference_set",
+    "wilson_interval",
     "write_metrics",
 ]
 
@@ -75,6 +76,32 @@ class GeneratedMetrics:
     families: int
     attempts_to_acceptance: dict[str, int]
     family_metrics: list[FamilyMetrics]
+
+
+def wilson_interval(successes: int, total: int, z: float = 1.96) -> tuple[float, float]:
+    """Return the Wilson score interval of a share, 95 % by default.
+
+    It stays inside [0, 1] and is not empty at 0 or `total` successes, unlike the normal
+    approximation, which matters for small samples such as 15 of 15.
+
+    Parameters
+    ----------
+    successes, total : int
+        The count of successes and of trials; `total` is positive.
+    z : float
+        The normal quantile of the confidence level.
+
+    Returns
+    -------
+    tuple[float, float]
+        The lower and upper bound.
+    """
+    share = successes / total
+    centre = (share + z**2 / (2 * total)) / (1 + z**2 / total)
+    half = z * (share * (1 - share) / total + z**2 / (4 * total**2)) ** 0.5 / (1 + z**2 / total)
+    interval = (max(0.0, centre - half), min(1.0, centre + half))
+
+    return interval
 
 
 def _share(part: int, whole: int) -> float:

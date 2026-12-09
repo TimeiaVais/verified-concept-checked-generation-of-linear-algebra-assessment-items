@@ -47,7 +47,8 @@ class AnthropicClient:
     ) -> None:
         self._model = model
         self._max_tokens = max_tokens
-        self._client = anthropic.Anthropic() if client is None else client
+        # Long experiments meet the per-minute limit; the SDK waits for retry-after between tries.
+        self._client = anthropic.Anthropic(max_retries=8) if client is None else client
 
     def complete(
         self, prompt: str, parameters: collections.abc.Mapping[str, object]

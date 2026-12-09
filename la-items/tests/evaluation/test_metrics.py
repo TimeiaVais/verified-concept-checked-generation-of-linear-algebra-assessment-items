@@ -2,6 +2,8 @@ import json
 import pathlib
 import shutil
 
+import pytest
+
 from la_items.evaluation import metrics
 from la_items.families import determinants
 from la_items.reference import exercises
@@ -78,3 +80,11 @@ def test_metrics_are_written_with_the_run_config(tmp_path: pathlib.Path) -> None
     assert record["config"] == {"name": "test-run", "seeds": "0..2"}
     assert record["families"][0]["variant_validity"] == 1.0
     assert "Еталонний набір" in (tmp_path / "metrics.md").read_text(encoding="utf-8")
+
+
+def test_wilson_interval_is_inside_zero_and_one_and_not_empty_at_the_edges() -> None:
+    low, high = metrics.wilson_interval(15, 15)
+
+    assert 0.79 < low < 0.80 and high == 1.0
+    assert metrics.wilson_interval(0, 5)[0] == 0.0
+    assert metrics.wilson_interval(10, 20) == pytest.approx((0.299, 0.701), abs=0.001)

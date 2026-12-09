@@ -54,13 +54,15 @@ def _format_summary(
     lines = [
         "## Підсумок",
         "",
-        "| Ціль | Прийнято | Спроб до прийняття (сер.) | Коректність варіантів (сер.) "
-        "| Валідність дистракторів (сер.) |",
-        "|---|---|---|---|---|",
+        "| Ціль | Прийнято | 95 % інтервал | Спроб до прийняття (сер.) "
+        "| Коректність варіантів (сер.) | Валідність дистракторів (сер.) |",
+        "|---|---|---|---|---|---|",
     ]
     rejections: collections.Counter[str] = collections.Counter()
+    accepted_total = 0
 
-    for name, target_runs in runs.items():
+    # The summary is rewritten after every target, so later targets may have no runs yet.
+    for name, target_runs in ((name, r) for name, r in runs.items() if r):
         accepted = [(result, m) for result, m in target_runs if m is not None]
         attempts = [len(result.attempts) for result, _ in accepted]
         validity = [m.variant_validity for _, m in accepted if m is not None]
@@ -69,8 +71,10 @@ def _format_summary(
             for _, m in accepted
             if m is not None and m.distractor_variants
         ]
+        low, high = metrics.wilson_interval(len(accepted), len(target_runs))
+        accepted_total += len(accepted)
         lines.append(
-            f"| {name} | {len(accepted)}/{len(target_runs)} | "
+            f"| {name} | {len(accepted)}/{len(target_runs)} | {low:.2f}–{high:.2f} | "
             f"{statistics.mean(attempts) if attempts else 0:.2f} | "
             f"{statistics.mean(validity) if validity else 0:.3f} | "
             + (f"{statistics.mean(distractors):.3f} |" if distractors else "— |")
@@ -82,6 +86,9 @@ def _format_summary(
             if attempt.failure is not None
         )
 
+    total = sum(len(target_runs) for target_runs in runs.values())
+    low, high = metrics.wilson_interval(accepted_total, max(total, 1))
+    lines.append(f"| Усього | {accepted_total}/{total} | {low:.2f}–{high:.2f} | | | |")
     lines += ["", "Відхилені спроби за етапом і причиною:", ""]
     lines += [f"- {reason}: {count}" for reason, count in rejections.most_common()] or ["- немає"]
     lines.append("")
